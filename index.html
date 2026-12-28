@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101014">
+<title>My Snapfall</title>
+<style>
+:root{color-scheme:dark;--bg:#101014;--panel:#1b1b22;--muted:#a5a5b2;--accent:#d8ff69}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 5vw;border-bottom:1px solid #ffffff18}
+h1{font-size:22px;margin:0;letter-spacing:-.7px}.tag{color:var(--muted);font-size:12px}
+main{max-width:980px;margin:auto;padding:20px 16px 50px}
+.tabs{display:flex;gap:8px;justify-content:center;margin:4px 0 20px}
+button,.upload{border:1px solid #ffffff25;background:#24242d;color:white;padding:11px 16px;border-radius:999px;font-weight:650;cursor:pointer}
+button.active{background:var(--accent);color:#171717;border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.stage{height:min(62vh,560px);min-height:330px;background:#1a1a20;border:1px solid #ffffff18;border-radius:22px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.stage img{max-width:100%;max-height:100%;object-fit:contain}.empty{text-align:center;color:var(--muted);padding:30px}
+.overlay{position:absolute;left:0;right:0;bottom:0;padding:28px 18px 18px;text-align:center;background:linear-gradient(transparent,#000b);font-size:18px;font-weight:700;text-shadow:0 1px 8px #000}
+.controls{display:flex;gap:9px;justify-content:center;align-items:center;flex-wrap:wrap;margin:16px 0}
+.upload{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#161616;border:0}
+input[type=file]{display:none}input[type=text],input[type=date]{background:#22222b;border:1px solid #ffffff25;color:#fff;border-radius:10px;padding:10px;max-width:100%}
+input[type=date]{color-scheme:dark}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:10px;margin-top:18px}
+.tile{background:var(--panel);border:1px solid #ffffff20;border-radius:12px;overflow:hidden;position:relative}
+.tile img{width:100%;height:112px;object-fit:cover;display:block}.tile input{width:100%;border:0;border-radius:0;font-size:11px;padding:7px}
+.tile small{display:block;padding:5px 8px;color:var(--muted)}
+.note{color:var(--muted);font-size:12px;text-align:center;margin:12px 0}
+.wheel{width:min(78vw,390px);aspect-ratio:1;border-radius:50%;border:2px dashed #ffffff55;position:relative;display:flex;align-items:center;justify-content:center}
+.wheel img{width:48%;height:48%;object-fit:cover;border-radius:50%;border:5px solid #ffffff22}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:22px}
+#status{color:var(--accent);text-align:center;min-height:22px;font-size:13px}
+@media(max-width:520px){header{padding:15px 18px}.stage{min-height:300px;height:54vh}.tabs button{padding:10px 13px}}
+</style>
+</head>
+<body>
+<header><div><h1>Snapfall</h1><div class="tag">A little place for your memories</div></div><div class="tag">PRIVATE · LOCAL</div></header>
+<main>
+  <nav class="tabs"><button class="active" data-mode="deck">Deck</button><button data-mode="wheel">Wheel</button><button data-mode="video">Video</button></nav>
+  <section class="stage" id="stage"><div class="empty">Choose your photos to begin.<br><br>Your photos stay in this browser and are not uploaded.</div></section>
+  <div class="controls">
+    <label class="upload">＋ Choose photos<input id="files" type="file" accept="image/*" multiple></label>
+    <button id="prev" disabled>←</button><button id="next" disabled>→</button>
+    <button id="play" disabled>Auto play</button>
+    <button id="export" disabled>Export video</button>
+  </div>
+  <div id="status"></div>
+  <div class="note">Add dates to your photos below. Empty dates will remain blank in the video.</div>
+  <section class="gallery" id="gallery"></section>
+  <p class="note">Privacy: this page uses local browser memory only. Do not add private photos to the GitHub repository itself.</p>
+</main>
+<footer>Made for your memories · Runs in your browser</footer>
+<script>
+const fileInput=document.querySelector('#files'),stage=document.querySelector('#stage'),gallery=document.querySelector('#gallery'),statusEl=document.querySelector('#status');
+let photos=[],index=0,mode='deck',timer=null;
+const say=t=>statusEl.textContent=t;
+function render(){
+  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
+  document.querySelector('#prev').disabled=!photos.length;document.querySelector('#next').disabled=!photos.length;
+  document.querySelector('#play').disabled=photos.length<2;document.querySelector('#export').disabled=photos.length<1;
+  if(!photos.length){stage.innerHTML='<div class="empty">Choose your photos to begin.<br><br>Your photos stay in this browser and are not uploaded.</div>';return}
+  const p=photos[index];stage.innerHTML='';
+  if(mode==='wheel'){
+    const wheel=document.createElement('div');wheel.className='wheel';
+    const img=document.createElement('img');img.src=p.url;wheel.append(img);stage.append(wheel);
+  }else{
+    const img=document.createElement('img');img.src=p.url;img.alt='Selected memory';stage.append(img);
+  }
+  if(mode==='video'){
+    const overlay=document.createElement('div');overlay.className='overlay';
+    overlay.textContent=p.date?new Date(p.date+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}):'';
+    stage.append(overlay);
+  }
+  [...gallery.children].forEach((el,i)=>el.style.outline=i===index?'2px solid #d8ff69':'none');
+}
+function drawGallery(){
+ gallery.innerHTML='';
+ photos.forEach((p,i)=>{
+  const tile=document.createElement('div');tile.className='tile';
+  const img=document.createElement('img');img.src=p.url;
+  const date=document.createElement('input');date.type='date';date.value=p.date||'';date.title='Photo date';
+  date.addEventListener('change',()=>{p.date=date.value;});
+  const label=document.createElement('small');label.textContent=(i+1)+'. '+p.name.slice(0,18);
+  tile.append(img,label,date);tile.addEventListener('click',e=>{if(e.target!==date){index=i;render()}});
+  gallery.append(tile);
+ });
+}
+fileInput.addEventListener('change',e=>{
+ const incoming=[...e.target.files].filter(f=>f.type.startsWith('image/'));
+ incoming.forEach(f=>photos.push({name:f.name,url:URL.createObjectURL(f),date:''}));
+ index=Math.max(0,photos.length-incoming.length);drawGallery();render();say(photos.length+' photo(s) loaded locally.');
+ fileInput.value='';
+});
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;render()}));
+document.querySelector('#prev').onclick=()=>{index=(index-1+photos.length)%photos.length;render()};
+document.querySelector('#next').onclick=()=>{index=(index+1)%photos.length;render()};
+document.querySelector('#play').onclick=()=>{
+ if(timer){clearInterval(timer);timer=null;document.querySelector('#play').textContent='Auto play';return}
+ mode='video';render();document.querySelector('#play').textContent='Stop';
+ timer=setInterval(()=>{index=(index+1)%photos.length;render()},2200);
+};
+function loadImage(url){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=url})}
+document.querySelector('#export').onclick=async()=>{
+ if(!photos.length)return;
+ const btn=document.querySelector('#export');btn.disabled=true;say('Preparing video…');
+ try{
+  const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1920;
+  const ctx=canvas.getContext('2d');
+  const stream=canvas.captureStream(30);
+  const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  if(!mime)throw new Error('Video recording is not supported in this browser. Try Chrome on Android or desktop.');
+  const recorder=new MediaRecorder(stream,{mimeType:mime});const chunks=[];
+  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  const done=new Promise(resolve=>recorder.onstop=resolve);recorder.start();
+  for(let i=0;i<photos.length;i++){
+    const im=await loadImage(photos[i].url);
+    ctx.fillStyle='#101014';ctx.fillRect(0,0,1080,1920);
+    const scale=Math.min(1000/im.width,1450/im.height),w=im.width*scale,h=im.height*scale;
+    ctx.drawImage(im,(1080-w)/2,(1920-h)/2-80,w,h);
+    if(photos[i].date){
+      const d=new Date(photos[i].date+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'});
+      ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 54px system-ui';ctx.fillText(d,540,1710);
+    }
+    await new Promise(r=>setTimeout(r,1900));
+  }
+  recorder.stop();await done;
+  const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='my-snapfall-video.webm';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);say('Video exported. If asked, save it to your device.');
+ }catch(err){say(err.message||'Could not export video.');}
+ finally{btn.disabled=false}
+};
+window.addEventListener('beforeunload',()=>photos.forEach(p=>URL.revokeObjectURL(p.url)));
+</script>
+</body></html>
